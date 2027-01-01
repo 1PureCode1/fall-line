@@ -1,0 +1,60 @@
+name: Feature request
+description: Suggest an idea or improvement for Fall Line.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping shape Fall Line! Please start with the use case: what are you trying to do or learn, and where does the app fall short today?
+  - type: checkboxes
+    id: searched
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched existing issues and couldn't find a similar request.
+          required: true
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case
+      description: What are you trying to accomplish, and who would benefit?
+      placeholder: "In a class, I want to compare two optimizers side by side ..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe what you would like to see. Rough ideas are welcome.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of the field guide does this mainly touch?
+      options:
+        - Optimizers and math
+        - Landscapes and rendering
+        - Interface and controls
+        - Accessibility
+        - Documentation and tooling
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches or workarounds you have thought about.
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Sketches, references, or examples from other tools.
+    validations:
+      required: false

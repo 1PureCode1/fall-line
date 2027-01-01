@@ -1,0 +1,72 @@
+name: Bug report
+description: Report something broken or unexpected in Fall Line.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Clear, reproducible reports are the fastest way to get things fixed.
+
+        **Please don't paste secrets or private data** — no API keys, tokens, passwords, or personal information. Console output and screenshots are usually all we need.
+  - type: checkboxes
+    id: searched
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched existing issues and this hasn't been reported yet.
+          required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you see? Mention the landscape and optimizer if they are relevant.
+      placeholder: "On The Ravine, RMSProp ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Walk us through the clicks and settings that trigger the problem.
+      placeholder: |
+        1. Open the demo (or run `npm run dev`)
+        2. Choose ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or recordings
+      description: Drag images or a short clip here if they help show the problem.
+    validations:
+      required: false
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: "e.g. Firefox 141"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "e.g. macOS 15.4 or Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else?
+      description: Console errors, whether it happens in the hosted demo, or other details.
+    validations:
+      required: false
