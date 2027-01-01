@@ -27,6 +27,10 @@ export function allTerminal(runs: readonly Run[]): boolean {
   return runs.length > 0 && runs.every((run) => isTerminal(run));
 }
 
+export function activeRuns(runs: readonly Run[]): Run[] {
+  return runs.filter((run) => !isTerminal(run));
+}
+
 export function runStateSummary(runs: readonly Run[], playing: boolean): RunStateSummary {
   const step = currentStep(runs);
   if (allTerminal(runs) && step > 0) {

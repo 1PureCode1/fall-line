@@ -1,3 +1,4 @@
+import { EXPERIMENTS } from "../core/experiments";
 import { LANDSCAPES } from "../core/landscapes";
 import { OPTIMIZERS } from "../core/optimizers";
 import { el, iconHost } from "./dom";
@@ -8,7 +9,11 @@ function padIndex(index: number): string {
 }
 
 /** Fill the lower-page atlas from the same metadata that drives the playground. */
-export function populateFieldGuide(terrainTarget: HTMLElement, walkerTarget: HTMLElement): void {
+export function populateFieldGuide(
+  terrainTarget: HTMLElement,
+  walkerTarget: HTMLElement,
+  experimentTarget: HTMLElement,
+): void {
   const terrainRows = LANDSCAPES.map((landscape, index) => {
     const row = el("li", "terrain-row");
     row.append(el("span", "terrain-row-index", padIndex(index)));
@@ -45,4 +50,28 @@ export function populateFieldGuide(terrainTarget: HTMLElement, walkerTarget: HTM
     return card;
   });
   walkerTarget.replaceChildren(...cards);
+
+  const experimentCards = EXPERIMENTS.map((experiment, index) => {
+    const item = el("li", "experiment-item");
+    item.append(el("span", "experiment-number", padIndex(index)));
+
+    const body = el("div", "experiment-body");
+    const copy = el("p");
+    copy.append(el("strong", undefined, experiment.title));
+    copy.append(document.createTextNode(` ${experiment.description}`));
+    body.append(copy);
+
+    const button = el("button", "experiment-run");
+    button.type = "button";
+    button.dataset.experiment = experiment.id;
+    button.setAttribute("aria-label", `Try it on the map: ${experiment.title}`);
+    const arrow = el("span", "experiment-arrow", "↑");
+    arrow.setAttribute("aria-hidden", "true");
+    button.append(el("span", undefined, "Try it on the map"), arrow);
+    body.append(button);
+
+    item.append(body);
+    return item;
+  });
+  experimentTarget.replaceChildren(...experimentCards);
 }

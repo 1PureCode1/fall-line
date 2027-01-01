@@ -41,3 +41,11 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Browser end-to-end tests
+        run: npm run test:e2e
+        env:
+          # Chrome is preinstalled on GitHub's ubuntu-latest image. The suite
+          # also discovers Chrome/Chromium itself; this pins the runner's copy
+          # and fails with a clear message if the image ever moves it.
+          CHROME_PATH: /usr/bin/google-chrome

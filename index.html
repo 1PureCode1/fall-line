@@ -14,7 +14,28 @@
       content="Six optimizers. Five terrains. One drop point. An interactive, privacy-first map of gradient descent."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://1purecode1.github.io/fall-line/" />
+    <meta property="og:site_name" content="Fall Line" />
+    <meta property="og:image" content="https://1purecode1.github.io/fall-line/og.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Fall Line landing page: “Every descent has a line,” with a topographic survey plate of The Pockets."
+    />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Fall Line — a field guide to gradient descent" />
+    <meta
+      name="twitter:description"
+      content="Six optimizers. Five terrains. One drop point. An interactive, privacy-first map of gradient descent."
+    />
+    <meta name="twitter:image" content="https://1purecode1.github.io/fall-line/og.png" />
+    <meta
+      name="twitter:image:alt"
+      content="Fall Line landing page: “Every descent has a line,” with a topographic survey plate of The Pockets."
+    />
+    <link rel="canonical" href="https://1purecode1.github.io/fall-line/" />
     <title>Fall Line — a field guide to gradient descent</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <script type="module" src="/src/main.ts"></script>
@@ -100,13 +121,15 @@
             <span>No. 01 / 2027</span>
           </div>
           <div class="hero-art">
-            <canvas
+            <img
               id="hero-map"
               class="hero-map"
-              aria-hidden="true"
+              src="./hero-map.webp"
               width="800"
               height="600"
-            ></canvas>
+              alt=""
+              decoding="async"
+            />
             <span class="hero-art-tag hero-art-tag-left">The Pockets</span>
             <span class="hero-art-tag hero-art-tag-right">loss contours</span>
           </div>
@@ -233,7 +256,10 @@
                 <span class="step-readout">
                   Step <span id="step-count">000</span>
                 </span>
-                <span id="run-state" class="run-state" data-state="ready">Ready</span>
+                <span class="map-state-group">
+                  <span id="run-state" class="run-state" data-state="ready">Ready</span>
+                  <span id="run-summary" class="run-summary" hidden></span>
+                </span>
               </div>
               <div class="legend-row">
                 <span class="deck-label">Walkers</span>
@@ -257,7 +283,7 @@
               <h3 id="observations-title">Observations</h3>
             </header>
 
-            <section class="obs-section" aria-labelledby="readouts-title">
+            <section class="obs-section readouts-section" aria-labelledby="readouts-title">
               <div class="obs-subhead">
                 <h4 id="readouts-title">Readouts</h4>
                 <span>latest loss</span>
@@ -333,6 +359,14 @@
                 <span><strong>The drop point</strong> is shared by every walker.</span>
               </li>
             </ul>
+            <p class="primer-note">
+              Every walker receives the same α here, but not the same effective
+              step: AdaGrad divides by accumulated gradient squares, while RMSProp
+              and Adam rescale with running moments. A walker is
+              <strong>settled</strong> when its gradient norm drops below 0.001,
+              <strong>off map</strong> when it leaves the sheet, and at its
+              <strong>horizon</strong> after 600 steps.
+            </p>
           </article>
 
           <div class="terrain-atlas plate">
@@ -341,6 +375,10 @@
               <span>formula &amp; feature</span>
             </div>
             <ol id="terrain-guide" class="terrain-guide"></ol>
+            <p class="terrain-atlas-note">
+              The +1 in The Saddle’s formula only lifts both valleys to f = 0; it
+              leaves the gradient untouched.
+            </p>
           </div>
         </div>
 
@@ -354,29 +392,7 @@
 
         <div class="try-this">
           <p class="eyebrow">Three experiments</p>
-          <ol class="experiment-list">
-            <li>
-              <span class="experiment-number">01</span>
-              <p>
-                <strong>Turn the step size up on The Ravine.</strong>
-                Plain SGD will visit both walls before it settles — or leave the sheet.
-              </p>
-            </li>
-            <li>
-              <span class="experiment-number">02</span>
-              <p>
-                <strong>Race SGD against Adam on The Bowl.</strong>
-                One remembers nothing; one keeps two running averages of the slope.
-              </p>
-            </li>
-            <li>
-              <span class="experiment-number">03</span>
-              <p>
-                <strong>Find a false bottom on The Ripples.</strong>
-                Being settled is not the same as being in the deepest valley.
-              </p>
-            </li>
-          </ol>
+          <ol id="experiment-list" class="experiment-list"></ol>
         </div>
       </section>
     </main>
@@ -397,6 +413,9 @@
         <div class="colophon-meta">
           <span>MIT License</span>
           <span>Set in Instrument Serif, DM Sans &amp; JetBrains Mono</span>
+          <a href="https://github.com/1PureCode1/fall-line" target="_blank" rel="noopener noreferrer">
+            Source <span aria-hidden="true">↗</span>
+          </a>
           <a href="#top">Back to the top <span aria-hidden="true">↑</span></a>
         </div>
       </div>

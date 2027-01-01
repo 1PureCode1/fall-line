@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getLandscape } from "../core/landscapes";
 import { getOptimizer } from "../core/optimizers";
 import { advanceRun, createRun, type Run } from "../core/run";
-import { allTerminal, currentStep, runStateSummary } from "./state";
+import { activeRuns, allTerminal, currentStep, runStateSummary } from "./state";
 
 const bowl = getLandscape("bowl");
 
@@ -29,6 +29,18 @@ describe("currentStep and allTerminal", () => {
     }
     expect(allTerminal([a, b])).toBe(true);
     expect(currentStep([a, b])).toBeGreaterThan(0);
+  });
+
+  it("counts the walkers that are still moving", () => {
+    const fresh = makeRun();
+    const moved = advanceRun(makeRun(), bowl, 0.04);
+    expect(activeRuns([fresh, moved])).toHaveLength(2);
+    let finished = makeRun();
+    while (!allTerminal([finished])) {
+      finished = advanceRun(finished, bowl, 0.5);
+    }
+    expect(activeRuns([finished, fresh])).toEqual([fresh]);
+    expect(activeRuns([finished])).toEqual([]);
   });
 });
 

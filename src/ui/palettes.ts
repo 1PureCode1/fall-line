@@ -57,11 +57,11 @@ export const TERRAIN_SHORT_NAMES: Record<LandscapeId, string> = {
  */
 export const OPTIMIZER_DASHES: Record<OptimizerId, readonly number[]> = {
   sgd: [],
-  momentum: [],
+  momentum: [9, 3, 2, 3],
   nesterov: [7, 4],
   adagrad: [1.5, 4],
   rmsprop: [5, 3],
-  adam: [9, 3, 2, 3],
+  adam: [2, 2],
 };
 
 /**

@@ -8,10 +8,10 @@ Security fixes go to the latest release line only.
 
 | Version | Supported |
 | ------- | --------- |
-| 0.1.x   | ✅        |
-| < 0.1   | ❌        |
+| 0.2.x   | ✅        |
+| < 0.2   | ❌        |
 
-When GitHub Pages is enabled, the hosted demo tracks the latest `main` build.
+The hosted demo at [1purecode1.github.io/fall-line](https://1purecode1.github.io/fall-line/) tracks the latest `main` build.
 
 ## Reporting a vulnerability
 

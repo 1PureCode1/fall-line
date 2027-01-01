@@ -30,16 +30,20 @@ npm run check
 
 That runs lint, typecheck, tests, and the production build in order. You can also run them individually:
 
-| Command              | What it does                          |
-| -------------------- | ------------------------------------- |
-| `npm run lint`       | Biome lint and formatting checks      |
-| `npm run format`     | Apply Biome formatting fixes          |
-| `npm run typecheck`  | TypeScript checks with `tsc --noEmit` |
-| `npm test`           | Run the Vitest suite once             |
-| `npm run test:watch` | Watch mode while developing           |
-| `npm run build`      | Typecheck and build for production    |
+| Command              | What it does                              |
+| -------------------- | ----------------------------------------- |
+| `npm run lint`       | Biome lint and formatting checks          |
+| `npm run format`     | Apply Biome formatting fixes              |
+| `npm run typecheck`  | TypeScript checks with `tsc --noEmit`     |
+| `npm test`           | Run the Vitest suite once                 |
+| `npm run test:watch` | Watch mode while developing               |
+| `npm run test:e2e`   | Build and run the browser suite in Chrome |
+| `npm run build`      | Typecheck and build for production        |
 
-CI uses Node 22, installs with `npm ci`, and runs the same checks.
+CI uses Node 22, installs with `npm ci`, and runs the same checks plus the
+browser suite. The browser suite needs Google Chrome or Chromium; it discovers
+the usual install locations and honors `CHROME_PATH`. See
+[tests/e2e/README.md](tests/e2e/README.md).
 
 ## Project shape
 
@@ -53,6 +57,7 @@ The code is split by responsibility so the math stays testable and the rendering
 | `src/app.ts`     | Interactive state machine: controls, keyboard and pointer handling, animation and URL sharing.                                                               |
 | `src/main.ts`    | Boot and font/CSS imports.                                                                                                                                   |
 | `src/styles.css` | The visual system.                                                                                                                                           |
+| `tests/e2e/`     | Browser regression checks and helpers, including the axe-core gate.                                                                                          |
 | `docs/`          | Screenshots and the demo animation used by the README.                                                                                                       |
 
 If you add a landscape or optimizer, start with pure functions and tests in `src/core/`, then connect it to the interface.

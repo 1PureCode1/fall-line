@@ -1,4 +1,5 @@
 import type { Run } from "../core/run";
+import { drawMarker } from "./glyphs";
 import { CHART_FONT, OPTIMIZER_DASHES, UI_COLORS } from "./palettes";
 
 export interface LossAxis {
@@ -143,13 +144,10 @@ export function drawLossChart(
   context.textBaseline = "top";
   context.textAlign = "left";
   context.fillText("0", padLeft, height - padBottom + 5);
-  if (plotWidth > 180) {
+  const midStep = Math.round(axis.maxStep / 2);
+  if (plotWidth > 180 && midStep > 0 && midStep < axis.maxStep) {
     context.textAlign = "center";
-    context.fillText(
-      String(Math.round(axis.maxStep / 2)),
-      xForStep(axis.maxStep / 2),
-      height - padBottom + 5,
-    );
+    context.fillText(String(midStep), xForStep(midStep), height - padBottom + 5);
   }
   context.textAlign = "right";
   context.fillText(String(axis.maxStep), width - padRight, height - padBottom + 5);
@@ -199,13 +197,16 @@ export function drawLossChart(
     context.stroke();
     context.setLineDash([]);
     context.globalAlpha = 1;
-    context.beginPath();
-    context.arc(lastX, lastY, focused ? 2.6 : 2.0, 0, Math.PI * 2);
-    context.fillStyle = run.optimizer.color;
-    context.fill();
-    context.lineWidth = 1.2;
-    context.strokeStyle = UI_COLORS.chartDot;
-    context.stroke();
+    drawMarker(
+      context,
+      run.optimizer.glyph,
+      lastX,
+      lastY,
+      focused ? 2.7 : 2.1,
+      run.optimizer.color,
+      UI_COLORS.chartDot,
+      focused,
+    );
   }
   context.restore();
   context.restore();

@@ -5,6 +5,7 @@ import {
   sliderToLearningRate,
   toQueryString,
 } from "./core/config";
+import { type Experiment, getExperiment } from "./core/experiments";
 import { formatAlpha, formatCoordinate, formatLoss, formatStep } from "./core/format";
 import { getLandscape, LANDSCAPES } from "./core/landscapes";
 import { SLIDER_MAX, STEPS_PER_SECOND } from "./core/limits";
@@ -15,12 +16,17 @@ import type { Landscape, LandscapeId, OptimizerId, Vec2 } from "./core/types";
 import { byId, el, iconHost } from "./ui/dom";
 import { populateFieldGuide } from "./ui/field-guide";
 import { glyphSvg } from "./ui/glyphs";
-import { drawHeroArt } from "./ui/hero-art";
 import { type IconName, icon } from "./ui/icons";
 import { drawLossChart } from "./ui/loss-chart";
 import { MapView } from "./ui/map-view";
 import { TERRAIN_PALETTES, TERRAIN_SHORT_NAMES, UI_COLORS } from "./ui/palettes";
-import { allTerminal, currentStep, RUN_STATUS_LABEL, runStateSummary } from "./ui/state";
+import {
+  activeRuns,
+  allTerminal,
+  currentStep,
+  RUN_STATUS_LABEL,
+  runStateSummary,
+} from "./ui/state";
 
 interface AppState {
   config: PlaygroundConfig;
@@ -58,6 +64,7 @@ function isOptimizerId(value: string | undefined): value is OptimizerId {
 
 export function startApp(): void {
   const dom = {
+    playground: byId<HTMLElement>("playground"),
     terrainOptions: byId<HTMLDivElement>("terrain-options"),
     lrSlider: byId<HTMLInputElement>("lr-slider"),
     lrOutput: byId<HTMLOutputElement>("lr-output"),
@@ -79,6 +86,7 @@ export function startApp(): void {
     leaderboard: byId<HTMLOListElement>("leaderboard"),
     stepCount: byId<HTMLElement>("step-count"),
     runState: byId<HTMLElement>("run-state"),
+    runSummary: byId<HTMLElement>("run-summary"),
     noteWalker: byId<HTMLElement>("note-walker"),
     noteText: byId<HTMLElement>("note-text"),
     noteRule: byId<HTMLElement>("note-rule"),
@@ -86,7 +94,7 @@ export function startApp(): void {
     liveRegion: byId<HTMLDivElement>("live-region"),
     terrainGuide: byId<HTMLElement>("terrain-guide"),
     optimizerGuide: byId<HTMLElement>("optimizer-guide"),
-    heroMap: byId<HTMLCanvasElement>("hero-map"),
+    experimentList: byId<HTMLOListElement>("experiment-list"),
   };
 
   const terrainInputs = new Map<LandscapeId, HTMLInputElement>();
@@ -101,12 +109,15 @@ export function startApp(): void {
   let lastUiPaint = 0;
   let lastNotePaint = 0;
   let resizeScheduled = false;
+  let pendingAutoRun = false;
+  let firstLookActive = false;
 
   const initialConfig = parseConfig(window.location.search);
   const initialSnapshot = new URLSearchParams(window.location.search).has("steps");
   const reducedMotion =
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  pendingAutoRun = !initialSnapshot && !reducedMotion;
 
   const state: AppState = {
     config: { ...initialConfig, steps: 0 },
@@ -120,16 +131,18 @@ export function startApp(): void {
 
   function makeRuns(): Run[] {
     const landscape = currentLandscape();
-    return state.config.visible.map((id) =>
-      createRun(getOptimizer(id), landscape, state.config.start),
-    );
+    return OPTIMIZERS.map((optimizer) => createRun(optimizer, landscape, state.config.start));
+  }
+
+  function visibleRuns(): Run[] {
+    return state.runs.filter((run) => state.config.visible.includes(run.optimizer.id));
   }
 
   state.runs = makeRuns();
   if (initialSnapshot) {
     const landscape = currentLandscape();
     for (let step = 0; step < initialConfig.steps; step += 1) {
-      if (allTerminal(state.runs)) {
+      if (allTerminal(visibleRuns())) {
         break;
       }
       state.runs = advanceRuns(state.runs, landscape, state.config.learningRate);
@@ -320,23 +333,64 @@ export function startApp(): void {
 
   function paintMap(): void {
     mapView.setScene({
-      runs: state.runs,
+      runs: visibleRuns(),
       focused: state.config.focused,
       start: state.config.start,
     });
   }
 
   function paintStepAndState(): void {
-    const step = currentStep(state.runs);
+    const runs = visibleRuns();
+    const step = currentStep(runs);
     dom.stepCount.textContent = formatStep(step);
-    const summary = runStateSummary(state.runs, state.playing);
+    const summary = runStateSummary(runs, state.playing);
     dom.runState.textContent = summary.label;
     dom.runState.dataset.state = summary.kind;
   }
 
+  function paintRunSummary(): void {
+    const runs = visibleRuns();
+    const step = currentStep(runs);
+    if (runs.length === 0 || step === 0) {
+      dom.runSummary.hidden = true;
+      dom.runSummary.textContent = "";
+      return;
+    }
+    if (allTerminal(runs)) {
+      const settled = runs.filter((run) => run.status === "settled").length;
+      const offMap = runs.filter((run) => run.status === "off-map").length;
+      const horizon = runs.filter((run) => run.status === "horizon").length;
+      const pieces: string[] = [];
+      if (settled > 0) {
+        pieces.push(`${settled} settled`);
+      }
+      if (offMap > 0) {
+        pieces.push(`${offMap} off map`);
+      }
+      if (horizon > 0) {
+        pieces.push(`${horizon} at horizon`);
+      }
+      dom.runSummary.textContent = pieces.join(" · ");
+      dom.runSummary.hidden = pieces.length === 0;
+      return;
+    }
+    const active = activeRuns(runs);
+    if (active.length === 1 && runs.length > 1) {
+      const walker = active[0];
+      if (walker !== undefined) {
+        dom.runSummary.textContent = `${runs.length - 1} finished · ${SHORT_LABEL[walker.optimizer.id]} still moving`;
+        dom.runSummary.hidden = false;
+        return;
+      }
+    }
+    dom.runSummary.hidden = true;
+    dom.runSummary.textContent = "";
+  }
+
   function paintPlayback(): void {
-    const step = currentStep(state.runs);
-    const finished = allTerminal(state.runs);
+    const runs = visibleRuns();
+    const step = currentStep(runs);
+    const finished = allTerminal(runs);
     let iconName: IconName = "play";
     let label = "Run";
     let title = "Release the walkers from the drop point";
@@ -393,24 +447,32 @@ export function startApp(): void {
   }
 
   function paintChart(): void {
-    drawLossChart(dom.lossChart, state.runs, state.config.focused);
+    const runs = visibleRuns();
+    drawLossChart(dom.lossChart, runs, state.config.focused);
 
     let best: Run | null = null;
     let bestLoss = Number.POSITIVE_INFINITY;
-    for (const run of state.runs) {
+    for (const run of runs) {
       const latest = run.points[run.points.length - 1];
       if (latest !== undefined && latest.loss < bestLoss) {
         best = run;
         bestLoss = latest.loss;
       }
     }
+    const breakdown = runs
+      .map((run) => {
+        const latest = run.points[run.points.length - 1];
+        const loss = latest === undefined ? "—" : formatLoss(latest.loss);
+        return `${run.optimizer.name}: ${RUN_STATUS_LABEL[run.status]}, loss ${loss}`;
+      })
+      .join(". ");
     dom.lossChart.setAttribute(
       "aria-label",
-      best === null
+      breakdown === ""
         ? "Loss curves for the visible optimizers"
-        : `Loss curves on a log scale. The lowest current loss is ${formatLoss(
-            bestLoss,
-          )} for ${best.optimizer.name}.`,
+        : `Loss curves on a log scale. ${breakdown}.${
+            best === null ? "" : ` The lowest current loss is ${formatLoss(bestLoss)}.`
+          }`,
     );
   }
 
@@ -421,6 +483,7 @@ export function startApp(): void {
    */
   function paintLiveDom(forceNote: boolean): void {
     paintStepAndState();
+    paintRunSummary();
     paintReadouts();
     const now = performance.now();
     if (forceNote || now - lastNotePaint > 500) {
@@ -459,7 +522,7 @@ export function startApp(): void {
   function shareLink(): string {
     const url = new URL(window.location.href);
     url.search = toQueryString(
-      { ...state.config, steps: currentStep(state.runs) },
+      { ...state.config, steps: currentStep(visibleRuns()) },
       { includeSteps: true },
     );
     url.hash = "playground";
@@ -500,12 +563,14 @@ export function startApp(): void {
 
   function resetRuns(): void {
     state.runs = makeRuns();
+    pendingAutoRun = false;
+    firstLookActive = false;
   }
 
   function advanceSteps(count: number): void {
     const landscape = currentLandscape();
     for (let i = 0; i < count; i += 1) {
-      if (allTerminal(state.runs)) {
+      if (allTerminal(visibleRuns())) {
         break;
       }
       state.runs = advanceRuns(state.runs, landscape, state.config.learningRate);
@@ -599,25 +664,39 @@ export function startApp(): void {
     }
 
     const wasPlaying = state.playing;
-    state.config = { ...state.config, visible: nextVisible, focused, steps: 0 };
-    resetRuns();
+    const restoreLegendFocus = dom.legend.contains(document.activeElement);
+    pendingAutoRun = false;
+    firstLookActive = false;
+    state.config = { ...state.config, visible: nextVisible, focused };
     rebuildLegend();
+    if (restoreLegendFocus) {
+      dom.legend.querySelector<HTMLButtonElement>(`button[data-optimizer="${id}"]`)?.focus();
+    }
     rebuildReadouts();
     paintMapHeader();
     paintMap();
+    const runs = visibleRuns();
+    if (wasPlaying && allTerminal(runs)) {
+      state.playing = false;
+      stopAnimation();
+    }
     paintLiveDom(true);
     paintPlayback();
     syncUrl();
-    if (wasPlaying) {
+    if (wasPlaying && !allTerminal(runs)) {
       startAnimation();
     }
-    announce(`${getOptimizer(id).name} ${wasVisible ? "hidden" : "shown"}.`);
+    announce(
+      `${getOptimizer(id).name} ${wasVisible ? "hidden" : "shown"} at step ${currentStep(runs)}.`,
+    );
   }
 
   function setFocus(id: OptimizerId): void {
     if (!state.config.visible.includes(id) || state.config.focused === id) {
       return;
     }
+    pendingAutoRun = false;
+    firstLookActive = false;
     state.config = { ...state.config, focused: id };
     rebuildLegend();
     paintReadouts();
@@ -626,6 +705,47 @@ export function startApp(): void {
     paintChart();
     syncUrl();
     announce(`Field note: ${getOptimizer(id).name}.`);
+  }
+
+  function applyExperiment(experiment: Experiment): void {
+    const landscape = getLandscape(experiment.terrain);
+    const requested = new Set<OptimizerId>(experiment.visible);
+    const visible = OPTIMIZERS.map((optimizer) => optimizer.id).filter((id) => requested.has(id));
+    const focused = visible.includes(experiment.focused)
+      ? experiment.focused
+      : (visible[0] ?? "sgd");
+
+    stopAnimation();
+    state.playing = false;
+    state.config = {
+      ...state.config,
+      terrain: experiment.terrain,
+      learningRate: landscape.defaultLearningRate * (experiment.learningRateScale ?? 1),
+      start: { ...landscape.start },
+      visible,
+      focused,
+      steps: 0,
+    };
+    mapView.setTerrain(landscape, TERRAIN_PALETTES[experiment.terrain]);
+    resetRuns();
+    hideHover();
+    paintTerrainTabs();
+    paintSlider();
+    paintMapHeader();
+    rebuildLegend();
+    rebuildReadouts();
+    state.playing = true;
+    paintMap();
+    paintLiveDom(true);
+    paintPlayback();
+    syncUrl();
+    startAnimation();
+    dom.mapCanvas.focus({ preventScroll: true });
+    dom.mapCanvas.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "center",
+    });
+    announce(`Experiment loaded: ${experiment.title} Running.`);
   }
 
   function startAnimation(): void {
@@ -638,6 +758,22 @@ export function startApp(): void {
     rafId = window.requestAnimationFrame(animationFrame);
   }
 
+  function startInitialRun(): void {
+    if (!pendingAutoRun || state.playing) {
+      return;
+    }
+    pendingAutoRun = false;
+    const runs = visibleRuns();
+    if (allTerminal(runs)) {
+      return;
+    }
+    firstLookActive = runs.length >= 4;
+    state.playing = true;
+    paintStepAndState();
+    paintPlayback();
+    startAnimation();
+  }
+
   function stopAnimation(): void {
     if (rafId !== null) {
       window.cancelAnimationFrame(rafId);
@@ -646,11 +782,12 @@ export function startApp(): void {
   }
 
   function announceRunFinished(): void {
-    const step = currentStep(state.runs);
-    const settled = state.runs.filter((run) => run.status === "settled").length;
-    const offMap = state.runs.filter((run) => run.status === "off-map").length;
-    const horizon = state.runs.filter((run) => run.status === "horizon").length;
-    const pieces = [`${settled} of ${state.runs.length} settled`];
+    const runs = visibleRuns();
+    const step = currentStep(runs);
+    const settled = runs.filter((run) => run.status === "settled").length;
+    const offMap = runs.filter((run) => run.status === "off-map").length;
+    const horizon = runs.filter((run) => run.status === "horizon").length;
+    const pieces = [`${settled} of ${runs.length} settled`];
     if (offMap > 0) {
       pieces.push(`${offMap} left the map`);
     }
@@ -665,6 +802,7 @@ export function startApp(): void {
     if (!state.playing) {
       return;
     }
+    const beforeActive = activeRuns(visibleRuns()).length;
     const elapsed = Math.min(0.12, Math.max(0, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
     accumulator += elapsed * STEPS_PER_SECOND;
@@ -682,8 +820,33 @@ export function startApp(): void {
         lastUiPaint = now;
       }
     }
-    if (allTerminal(state.runs)) {
+    const activeNow = activeRuns(visibleRuns());
+    if (firstLookActive && beforeActive > 1 && activeNow.length === 1) {
+      const lone = activeNow[0];
+      if (lone !== undefined) {
+        state.playing = false;
+        stopAnimation();
+        firstLookActive = false;
+        if (state.config.focused !== lone.optimizer.id) {
+          state.config = { ...state.config, focused: lone.optimizer.id };
+          rebuildLegend();
+          paintReadouts();
+          syncUrl();
+        }
+        paintMap();
+        paintLiveDom(true);
+        paintPlayback();
+        announce(
+          `${lone.optimizer.name} is the only walker still moving. Paused at step ${currentStep(
+            visibleRuns(),
+          )} — press Continue to keep watching.`,
+        );
+        return;
+      }
+    }
+    if (allTerminal(visibleRuns())) {
       state.playing = false;
+      firstLookActive = false;
       stopAnimation();
       paintLiveDom(true);
       paintPlayback();
@@ -700,16 +863,18 @@ export function startApp(): void {
   // -----------------------------------------------------------------------
 
   function handleRunButton(): void {
+    pendingAutoRun = false;
+    firstLookActive = false;
     if (state.playing) {
       state.playing = false;
       stopAnimation();
       clearSnapshotParam();
       paintLiveDom(true);
       paintPlayback();
-      announce(`Paused at step ${currentStep(state.runs)}.`);
+      announce(`Paused at step ${currentStep(visibleRuns())}.`);
       return;
     }
-    if (allTerminal(state.runs)) {
+    if (allTerminal(visibleRuns())) {
       resetRuns();
     }
     clearSnapshotParam();
@@ -722,18 +887,24 @@ export function startApp(): void {
   }
 
   function handleStep(): void {
-    if (state.playing || allTerminal(state.runs)) {
+    if (state.playing || allTerminal(visibleRuns())) {
       return;
     }
+    const stepHadFocus = document.activeElement === dom.stepButton;
+    pendingAutoRun = false;
+    firstLookActive = false;
     advanceSteps(1);
     clearSnapshotParam();
     paintMap();
     paintLiveDom(true);
     paintPlayback();
-    if (allTerminal(state.runs)) {
+    if (stepHadFocus && dom.stepButton.disabled) {
+      dom.runButton.focus();
+    }
+    if (allTerminal(visibleRuns())) {
       announceRunFinished();
     } else {
-      announce(`Step ${formatStep(currentStep(state.runs))}.`);
+      announce(`Step ${formatStep(currentStep(visibleRuns()))}.`);
     }
   }
 
@@ -766,7 +937,7 @@ export function startApp(): void {
       shareFeedbackTimer = null;
       paintShareButton();
     }, 1800);
-    announce(`Link to step ${currentStep(state.runs)} copied.`);
+    announce(`Link to step ${currentStep(visibleRuns())} copied.`);
   }
 
   function hideHover(): void {
@@ -876,6 +1047,21 @@ export function startApp(): void {
     }
   }
 
+  function handleExperimentClick(event: MouseEvent): void {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const button = target.closest<HTMLButtonElement>("button[data-experiment]");
+    if (button === null) {
+      return;
+    }
+    const experiment = getExperiment(button.dataset.experiment);
+    if (experiment !== undefined) {
+      applyExperiment(experiment);
+    }
+  }
+
   function scheduleResize(): void {
     if (resizeScheduled) {
       return;
@@ -893,7 +1079,7 @@ export function startApp(): void {
   // -----------------------------------------------------------------------
 
   buildTerrainOptions();
-  populateFieldGuide(dom.terrainGuide, dom.optimizerGuide);
+  populateFieldGuide(dom.terrainGuide, dom.optimizerGuide, dom.experimentList);
   setButtonContent(dom.stepButton, "step", "Step");
   setButtonContent(dom.rewindButton, "rewind", "Reset");
   paintShareButton();
@@ -925,6 +1111,7 @@ export function startApp(): void {
   });
   dom.legend.addEventListener("click", handleLegendClick);
   dom.leaderboard.addEventListener("click", handleReadoutClick);
+  dom.experimentList.addEventListener("click", handleExperimentClick);
   dom.mapCanvas.addEventListener("click", handleMapClick);
   dom.mapCanvas.addEventListener("pointermove", handleMapPointerMove);
   dom.mapCanvas.addEventListener("pointerleave", hideHover);
@@ -941,13 +1128,6 @@ export function startApp(): void {
   mapView.resize();
   paintLiveDom(true);
 
-  try {
-    drawHeroArt(dom.heroMap);
-  } catch (error) {
-    // The survey plate is decorative; never let it stop the playground.
-    console.warn("Fall Line: could not draw the hero map.", error);
-  }
-
   if (typeof window.ResizeObserver === "function") {
     const observer = new ResizeObserver(scheduleResize);
     observer.observe(dom.mapCanvas);
@@ -961,10 +1141,20 @@ export function startApp(): void {
     });
   }
 
-  if (!initialSnapshot && !reducedMotion) {
-    state.playing = true;
-    paintStepAndState();
-    paintPlayback();
-    startAnimation();
+  if (pendingAutoRun) {
+    if (typeof window.IntersectionObserver === "function") {
+      const autoObserver = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            autoObserver.disconnect();
+            startInitialRun();
+          }
+        },
+        { threshold: 0.25 },
+      );
+      autoObserver.observe(dom.mapStage);
+    } else {
+      startInitialRun();
+    }
   }
 }

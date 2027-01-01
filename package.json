@@ -1,9 +1,25 @@
 {
   "name": "fall-line",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "description": "A field guide to gradient descent — an interactive topographic playground for optimizers.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1PureCode1/fall-line.git"
+  },
+  "homepage": "https://1purecode1.github.io/fall-line/",
+  "bugs": {
+    "url": "https://github.com/1PureCode1/fall-line/issues"
+  },
+  "keywords": [
+    "gradient-descent",
+    "optimization",
+    "machine-learning",
+    "visualization",
+    "vite",
+    "typescript"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +28,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "npm run build && node --test --test-concurrency=1 --test-reporter=spec tests/e2e/app.test.mjs",
     "lint": "biome check .",
     "format": "biome format --write .",
     "check": "npm run lint && npm run typecheck && npm test && npm run build"
@@ -27,6 +44,8 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
     "@types/node": "^26.6.12",
+    "axe-core": "^4.14.1",
+    "puppeteer-core": "^26.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
